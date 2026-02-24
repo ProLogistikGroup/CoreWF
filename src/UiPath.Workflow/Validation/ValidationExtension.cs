@@ -6,10 +6,10 @@ namespace System.Activities.Validation
 {
     internal sealed class ValidationExtension : IValidationExtension
     {
-        public IEnumerable<ValidationError> PostValidate(Activity activity, ValidationSettings validationSettings)
+        public IEnumerable<ValidationError> PostValidate(Activity activity)
         {
             var validator = GetValidator(Scope.Language);
-            return validator.Validate(activity, Scope, validationSettings);
+            return validator.Validate(activity, Scope);
         }
 
         private static RoslynExpressionValidator GetValidator(string language)

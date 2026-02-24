@@ -43,11 +43,6 @@ namespace TestCases.Workflows
         IfThenElseBranchWithVars,
         NestedSequencesWithVars,
         WorkflowWithReadonlyValueTypeVar,
-        SpecialCharacters,
-        ValueSpecialCharacterCSharp,
-        ValueSpecialCharacterVb,
-        ImproveAssignabilityOutArgumentActivity,
-        AssignWithLiteral,
-        AssignWithExpressionNothing
+        SpecialCharacters
     }
 }

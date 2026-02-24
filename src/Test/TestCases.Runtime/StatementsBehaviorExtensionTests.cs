@@ -4,6 +4,7 @@ using System.Activities.Statements;
 using System.Threading;
 using Shouldly;
 using Test.Common.TestObjects.CustomActivities;
+using UiPath.Workflow.Runtime.Statements;
 using WorkflowApplicationTestExtensions.Persistence;
 using Xunit;
 
@@ -20,12 +21,12 @@ namespace TestCases.Runtime
             var testSequence = new Sequence()
             {
                 Activities =
+            {
+                new Delay()
                 {
-                    new Delay()
-                    {
-                        Duration = TimeSpan.FromMilliseconds(100)
-                    },
-                }
+                    Duration = TimeSpan.FromMilliseconds(100)
+                },
+            }
             };
             bool workflowIdleAndPersistable = false;
             var completed = new ManualResetEvent(false);
@@ -48,12 +49,12 @@ namespace TestCases.Runtime
             var testSequence = new Sequence()
             {
                 Activities =
+            {
+                new Delay()
                 {
-                    new Delay()
-                    {
-                        Duration = TimeSpan.FromMilliseconds(100)
-                    },
-                }
+                    Duration = TimeSpan.FromMilliseconds(100)
+                },
+            }
             };
             bool workflowIdleAndPersistable = false;
             var completed = new ManualResetEvent(false);
@@ -78,16 +79,16 @@ namespace TestCases.Runtime
             var testSequence = new Sequence()
             {
                 Activities =
+            {
+                new Parallel()
                 {
-                    new Parallel()
+                    Branches =
                     {
-                        Branches =
-                        {
-                            new Delay() { Duration = delayDuration  },
-                            new BlockingActivity("B")
-                        }
-                    },
-                }
+                        new Delay() { Duration = delayDuration  },
+                        new BlockingActivity("B")
+                    }
+                },
+            }
             };
             bool workflowIdleAndPersistable = false;
             var completed = new ManualResetEvent(false);

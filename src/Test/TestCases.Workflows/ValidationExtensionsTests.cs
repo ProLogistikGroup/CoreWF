@@ -70,7 +70,7 @@ public class ValidationExtensionsTests
 
     class MockValidationExtension : IValidationExtension
     {
-        public IEnumerable<ValidationError> PostValidate(Activity activity, ValidationSettings validationSettings) =>
+        public IEnumerable<ValidationError> PostValidate(Activity activity) =>
             new List<ValidationError>() { new ValidationError(nameof(MockValidationExtension)) };
     }
 }

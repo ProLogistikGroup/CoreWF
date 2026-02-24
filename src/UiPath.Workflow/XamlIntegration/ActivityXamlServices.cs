@@ -266,10 +266,7 @@ public static class ActivityXamlServices
         }
 
         var aotCompiler = settings.GetCompiler(language);
-        var compilerSettings = GetCompilerSettings(dynamicActivity, language, aotCompiler);
-        compilerSettings.EnableFunctionParameterRename = settings.EnableFunctionParameterRename;
-        var compiler = new TextExpressionCompiler(compilerSettings);
-        
+        var compiler = new TextExpressionCompiler(GetCompilerSettings(dynamicActivity, language, aotCompiler));
         var results = compiler.Compile();
 
         if (results.HasErrors)

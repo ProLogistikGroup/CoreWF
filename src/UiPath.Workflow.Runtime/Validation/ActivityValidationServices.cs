@@ -1,11 +1,9 @@
 // This file is part of Core WF which is licensed under the MIT license.
 // See LICENSE file in the project root for full license information.
 
-using System.Activities.Expressions;
 using System.Activities.Runtime;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Runtime;
 using System.Text;
 
 namespace System.Activities.Validation;
@@ -352,14 +350,7 @@ public static class ActivityValidationServices
 
                 try
                 {
-                    var invoker = new WorkflowInvoker(constraint);
-                    var extensions = validationContext.Environment.Extensions?.All;
-                    if (extensions != null)
-                    foreach (var e in extensions)
-                    {
-                        invoker.Extensions.Add(e);
-                    }
-                    results = invoker.Invoke(inputDictionary);
+                    results = WorkflowInvoker.Invoke(constraint, inputDictionary);
                 }
                 catch (Exception e)
                 {
@@ -439,14 +430,6 @@ public static class ActivityValidationServices
             _settings = settings;
             _rootToValidate = toValidate;
             _environment = settings.Environment ?? new ActivityLocationReferenceEnvironment();
-
-            // Add the expression evaluation extension based on Validation settings
-            var expressionSettings = new ExpressionEvaluationSettings
-            {
-                PreferExpressionInterpretation = settings.PreferExpressionInterpretation
-            };
-            _environment.Extensions.Add(expressionSettings);
-
             _environment.IsValidating = !settings.ForceExpressionCache;
             if (settings.SkipExpressionCompilation)
             {
@@ -474,7 +457,7 @@ public static class ActivityValidationServices
             return new ValidationResults(GetValidationExtensionResults().Concat(_errors ?? Array.Empty<ValidationError>()).ToList());
 
             IEnumerable<ValidationError> GetValidationExtensionResults() =>
-                _environment.Extensions.All.OfType<IValidationExtension>().SelectMany(validationExtension => validationExtension.PostValidate(_rootToValidate, _settings));
+                _environment.Extensions.All.OfType<IValidationExtension>().SelectMany(validationExtension => validationExtension.PostValidate(_rootToValidate));
         }
 
         private void ValidateElement(ActivityUtilities.ChildActivity childActivity, ActivityUtilities.ActivityCallStack parentChain)

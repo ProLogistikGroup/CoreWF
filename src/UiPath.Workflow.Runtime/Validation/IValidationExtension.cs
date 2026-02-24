@@ -2,6 +2,6 @@
 {
     internal interface IValidationExtension
     {
-        IEnumerable<ValidationError> PostValidate(Activity activity, ValidationSettings validationSettings);
+        IEnumerable<ValidationError> PostValidate(Activity activity);
     }
 }

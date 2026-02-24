@@ -8,8 +8,6 @@ using System.Globalization;
 namespace System.Activities;
 using Internals;
 using Runtime;
-using System.Activities.Expressions;
-using System.Text;
 using Tracking;
 
 #if DYNAMICUPDATE
@@ -859,19 +857,10 @@ public sealed class ActivityInstance
                 {
                     RuntimeArgument argument = runtimeArguments[i];
 
-                    try
+                    if (!InternalTryPopulateArgumentValueOrScheduleExpression(argument, i, executor, argumentValueOverrides, resultLocation, false))
                     {
-                        if (!InternalTryPopulateArgumentValueOrScheduleExpression(argument, i, executor, argumentValueOverrides, resultLocation, false))
-                        {
-                            completedSynchronously = false;
-                            break;
-                        }
-                    }
-                    catch (NotSupportedException ex) when (ex.Data.Contains(CompiledExpressionInvoker.TextExpressionMetadataRequiresCompilationKey) &&
-                        (ex.Data[CompiledExpressionInvoker.TextExpressionMetadataRequiresCompilationKey] as bool? == true))
-                    {
-                        var enrichedException = new NotSupportedException(CreateArgumentErrorMessage(argument, ex), ex);
-                        throw FxTrace.Exception.AsError(enrichedException);
+                        completedSynchronously = false;
+                        break;
                     }
                 }
             }
@@ -888,22 +877,6 @@ public sealed class ActivityInstance
         }
 
         return completedSynchronously;
-
-        static string CreateArgumentErrorMessage(RuntimeArgument argument, Exception exception)
-        {
-            if (argument is null)
-            {
-                return exception.Message;
-            }
-
-            var owner = argument.Owner?.DisplayName;
-            var argName = argument.DisplayName ?? argument.Name;
-
-            var ownerPart = string.IsNullOrEmpty(owner) ? "" : $"{owner}: ";
-            var argPart = string.IsNullOrEmpty(argName) ? "" : $"{argName} ";
-
-            return $"{ownerPart}{argPart}{exception.Message}";
-        }
     }
 
     internal void ResolveNewVariableDefaultsDuringDynamicUpdate(ActivityExecutor executor, IList<int> dynamicUpdateVariableIndexes, bool forImplementation)

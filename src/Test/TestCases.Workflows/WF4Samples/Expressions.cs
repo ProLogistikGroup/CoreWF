@@ -21,13 +21,7 @@ namespace TestCases.Workflows.WF4Samples
 {
     using StringDictionary = Dictionary<string, object>;
 
-    internal enum Language
-    {
-        VisualBasic,
-        CSharp
-    };
-
-    public abstract class ExpressionsBaseCommon
+    public abstract class ExpressionsBase
     {
         protected abstract bool CompileExpressions { get; }
         protected Activity GetActivityFromXamlResource(TestXamls xamlName) => TestHelper.GetActivityFromXamlResource(xamlName, CompileExpressions);
@@ -37,10 +31,6 @@ namespace TestCases.Workflows.WF4Samples
             Compiler.Run(activity);
             return activity;
         }
-    }
-
-    public abstract class ExpressionsBase : ExpressionsBaseCommon
-    {
         protected const string CorrectOutput = @"John Doe earns $55000.00
 Frank Kimono earns $89000.00
 Salary statistics: minimum salary is $55000.00, maximum salary is $89000.00, average salary is $72000.00
@@ -177,32 +167,19 @@ Iterate ArrayList
         public async Task WorkflowWithReadonlyValueTypeVar()
         {
             var activity = TestHelper.GetActivityFromXamlResource(TestXamls.WorkflowWithReadonlyValueTypeVar);
-            var compiledExpressionRoot = await GenerateAndLoadCompiledExpressionRoot(activity, "TestXamls_WorkflowWithReadonlyValueTypeVar", Language.CSharp);
+            var compiledExpressionRoot = await GenerateAndLoadCompiledExpressionRoot(activity);
             CompiledExpressionInvoker.SetCompiledExpressionRootForImplementation(activity, compiledExpressionRoot);
 
             TestHelper.InvokeWorkflow(activity).ShouldBe(string.Empty);
         }
-        [Fact]
-        public async Task Assign_Value_RequiresCompilation()
-        {
-            var assignWithLiteral = TestHelper.GetActivityFromXamlResource(TestXamls.AssignWithLiteral);
-            var compiledExpressionRoot = await GenerateAndLoadCompiledExpressionRoot(assignWithLiteral, "TestXamls_Assign", Language.VisualBasic);
-
-            var assignWithExpressionNothing = TestHelper.GetActivityFromXamlResource(TestXamls.AssignWithExpressionNothing);
-            CompiledExpressionInvoker.SetCompiledExpressionRootForImplementation(assignWithExpressionNothing, compiledExpressionRoot);
-
-            var ex = Assert.Throws<NotSupportedException>(() => TestHelper.InvokeWorkflow(assignWithExpressionNothing));
-            ex.Message.ShouldBe(@"My Fancy Assign: Value Expression Activity type 'VisualBasicValue`1 (Nothing)' requires compilation in order to run.  Please ensure that the workflow has been compiled.");
-        }
-        private static async Task<ICompiledExpressionRoot> GenerateAndLoadCompiledExpressionRoot(Activity activity, string className,
-            Language language)
+        private static async Task<ICompiledExpressionRoot> GenerateAndLoadCompiledExpressionRoot(Activity activity)
         {
             using var expressionsStringWriter = new StringWriter();
-            var activityName = $"{className}_CompiledExpressionRoot";
+            var activityName = $"{TestXamls.WorkflowWithReadonlyValueTypeVar}_CompiledExpressionRoot";
             TextExpressionCompilerSettings settings = new()
             {
                 Activity = activity,
-                Language = language == Language.VisualBasic ? "VB" : "C#",
+                Language = "C#",
                 ActivityName = activityName,
                 RootNamespace = null,
                 GenerateAsPartialClass = false,
@@ -213,7 +190,7 @@ Iterate ArrayList
 
             var assemblies = AppDomain.CurrentDomain.GetAssemblies().Where(a => !a.IsDynamic).Select(References.GetReference).ToArray();
             var project = new Project(assemblies);
-            var compiledExpressionsClassType = await project.Compile(expressionsStringWriter.ToString(), activityName, language);
+            var compiledExpressionsClassType = await project.Compile(expressionsStringWriter.ToString(), activityName);
             return (ICompiledExpressionRoot)Activator.CreateInstance(compiledExpressionsClassType, activity);
         }
         [Fact]

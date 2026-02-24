@@ -9,10 +9,6 @@ namespace System.Activities.Expressions;
 
 public class CompiledExpressionInvoker
 {
-    private bool DisableLocationArgumentCreation = Environment.GetEnvironmentVariable("UIPATH_EXPRESSION_DISABLE_LOCATION_ARGUMENT") != null;
-
-    internal static readonly string TextExpressionMetadataRequiresCompilationKey = nameof(TextExpressionMetadataRequiresCompilationKey);
-
     private static readonly AttachableMemberIdentifier compiledExpressionRootProperty =
         new(typeof(CompiledExpressionInvoker), "CompiledExpressionRoot");
     private static readonly AttachableMemberIdentifier compiledExpressionRootForImplementationProperty =
@@ -61,9 +57,7 @@ public class CompiledExpressionInvoker
             {
                 if (!TryGetCurrentCompiledExpressionRoot(activityContext, out _compiledRoot, out _expressionId))
                 {
-                    var exception = new NotSupportedException(SR.TextExpressionMetadataRequiresCompilation($"{_expressionActivity.GetType().Name} ({_textExpression.ExpressionText ?? string.Empty})"));
-                    exception.Data[TextExpressionMetadataRequiresCompilationKey] = true;
-                    throw FxTrace.Exception.AsError(exception);
+                    throw FxTrace.Exception.AsError(new NotSupportedException(SR.TextExpressionMetadataRequiresCompilation(_expressionActivity.GetType().Name)));
                 }
             }
         }
@@ -232,10 +226,7 @@ public class CompiledExpressionInvoker
         {
             foreach (LocationReference reference in environment.GetLocationReferences())
             {
-                if (!DisableLocationArgumentCreation)
-                {
-                    _accessor.CreateLocationArgument(reference, false);
-                }
+                _accessor.CreateLocationArgument(reference, false);
                 _locationReferences.Add(new InlinedLocationReference(reference, _metadata.CurrentActivity));
             }
         }
