@@ -368,6 +368,10 @@ internal static class ExpressionUtilities
             private object owner;
             private Location parent;
 
+            // Serialization fields for FieldInfo reconstruction
+            private string declaringTypeName;
+            private string fieldName;
+
             public FieldLocation(FieldInfo fieldInfo, object owner, Location parent)
                 : base()
             {
@@ -376,27 +380,40 @@ internal static class ExpressionUtilities
                 this.parent = parent;
             }
 
+            private FieldInfo FieldInfo
+            {
+                get
+                {
+                    if (this.fieldInfo == null && this.declaringTypeName != null && this.fieldName != null)
+                    {
+                        Type declaringType = Type.GetType(this.declaringTypeName, throwOnError: true);
+                        this.fieldInfo = declaringType.GetField(this.fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+                    }
+                    return this.fieldInfo;
+                }
+            }
+
             //[SuppressMessage(FxCop.Category.Usage, FxCop.Rule.DoNotRaiseReservedExceptionTypes,
             //    Justification = "Need to raise NullReferenceException to match expected failure case in workflows.")]
             public override T Value
             {
                 get
                 {
-                    if (this.owner == null && !this.fieldInfo.IsStatic)
+                    if (this.owner == null && !this.FieldInfo.IsStatic)
                     {
-                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.fieldInfo.Name)));
+                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.FieldInfo.Name)));
                     }
 
-                    return (T)this.fieldInfo.GetValue(this.owner);
+                    return (T)this.FieldInfo.GetValue(this.owner);
                 }
                 set
                 {
-                    if (this.owner == null && !this.fieldInfo.IsStatic)
+                    if (this.owner == null && !this.FieldInfo.IsStatic)
                     {
-                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.fieldInfo.Name)));
+                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.FieldInfo.Name)));
                     }
 
-                    this.fieldInfo.SetValue(this.owner, value);
+                    this.FieldInfo.SetValue(this.owner, value);
                     if (this.parent != null)
                     {
                         // Looks like we are trying to set a field on a struct
@@ -407,11 +424,18 @@ internal static class ExpressionUtilities
                 }
             }
 
-            [DataMember(Name = "fieldInfo")]
-            internal FieldInfo SerializedFieldInfo
+            [DataMember(Name = "declaringTypeName")]
+            internal string SerializedDeclaringTypeName
             {
-                get { return this.fieldInfo; }
-                set { this.fieldInfo = value; }
+                get { return this.fieldInfo?.DeclaringType?.AssemblyQualifiedName; }
+                set { this.declaringTypeName = value; }
+            }
+
+            [DataMember(Name = "fieldName")]
+            internal string SerializedFieldName
+            {
+                get { return this.fieldInfo?.Name; }
+                set { this.fieldName = value; }
             }
 
             [DataMember(EmitDefaultValue = false, Name = "owner")]
@@ -551,6 +575,11 @@ internal static class ExpressionUtilities
             private object targetObject;
             private object[] setItemArguments;
 
+            // Serialization fields for MethodInfo reconstruction
+            private string declaringTypeName;
+            private string[] getItemParameterTypeNames;
+            private string[] setItemParameterTypeNames;
+
             public IndexerLocation(string indexerName, MethodInfo getItemMethod, MethodInfo setItemMethod,
                 object targetObject, object[] getItemArguments)
                 : base()
@@ -562,40 +591,68 @@ internal static class ExpressionUtilities
                 this.setItemArguments = getItemArguments;
             }
 
+            private MethodInfo GetItemMethod
+            {
+                get
+                {
+                    if (this.getItemMethod == null && this.declaringTypeName != null && this.getItemParameterTypeNames != null)
+                    {
+                        Type declaringType = Type.GetType(this.declaringTypeName, throwOnError: true);
+                        Type[] paramTypes = this.getItemParameterTypeNames.Select(t => Type.GetType(t, throwOnError: true)).ToArray();
+                        this.getItemMethod = declaringType.GetMethod("get_" + this.indexerName, BindingFlags.Public | BindingFlags.Instance, null, paramTypes, null);
+                    }
+                    return this.getItemMethod;
+                }
+            }
+
+            private MethodInfo SetItemMethod
+            {
+                get
+                {
+                    if (this.setItemMethod == null && this.declaringTypeName != null && this.setItemParameterTypeNames != null)
+                    {
+                        Type declaringType = Type.GetType(this.declaringTypeName, throwOnError: true);
+                        Type[] paramTypes = this.setItemParameterTypeNames.Select(t => Type.GetType(t, throwOnError: true)).ToArray();
+                        this.setItemMethod = declaringType.GetMethod("set_" + this.indexerName, BindingFlags.Public | BindingFlags.Instance, null, paramTypes, null);
+                    }
+                    return this.setItemMethod;
+                }
+            }
+
             //[SuppressMessage(FxCop.Category.Usage, FxCop.Rule.DoNotRaiseReservedExceptionTypes,
             //Justification = "Need to raise NullReferenceException to match expected failure case in workflows.")]
             public override T Value
             {
                 get
                 {
-                    if (this.targetObject == null && !this.getItemMethod.IsStatic)
+                    if (this.targetObject == null && !this.GetItemMethod.IsStatic)
                     {
-                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.getItemMethod.Name)));
+                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.GetItemMethod.Name)));
                     }
 
-                    return (T)this.getItemMethod.Invoke(this.targetObject, this.setItemArguments);
+                    return (T)this.GetItemMethod.Invoke(this.targetObject, this.setItemArguments);
                 }
 
                 set
                 {
 
-                    if (this.setItemMethod == null)
+                    if (this.SetItemMethod == null)
                     {
                         string targetObjectTypeName = this.targetObject.GetType().Name;
                         throw FxTrace.Exception.AsError(new InvalidOperationException(
                             SR.MissingSetAccessorForIndexer(this.indexerName, targetObjectTypeName)));
                     }
 
-                    if (this.targetObject == null && !this.setItemMethod.IsStatic)
+                    if (this.targetObject == null && !this.SetItemMethod.IsStatic)
                     {
-                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.setItemMethod.Name)));
+                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.SetItemMethod.Name)));
                     }
 
                     object[] localSetItemArguments = new object[this.setItemArguments.Length + 1];
                     Array.ConstrainedCopy(this.setItemArguments, 0, localSetItemArguments, 0, this.setItemArguments.Length);
                     localSetItemArguments[^1] = value;
 
-                    this.setItemMethod.Invoke(this.targetObject, localSetItemArguments);
+                    this.SetItemMethod.Invoke(this.targetObject, localSetItemArguments);
                 }
             }
 
@@ -606,18 +663,25 @@ internal static class ExpressionUtilities
                 set { this.indexerName = value; }
             }
 
-            [DataMember(EmitDefaultValue = false, Name = "getItemMethod")]
-            internal MethodInfo SerializedGetItemMethod
+            [DataMember(Name = "declaringTypeName")]
+            internal string SerializedDeclaringTypeName
             {
-                get { return this.getItemMethod; }
-                set { this.getItemMethod = value; }
+                get { return this.getItemMethod?.DeclaringType?.AssemblyQualifiedName ?? this.setItemMethod?.DeclaringType?.AssemblyQualifiedName; }
+                set { this.declaringTypeName = value; }
             }
 
-            [DataMember(EmitDefaultValue = false, Name = "setItemMethod")]
-            internal MethodInfo SerializedSetItemMethod
+            [DataMember(EmitDefaultValue = false, Name = "getItemParameterTypeNames")]
+            internal string[] SerializedGetItemParameterTypeNames
             {
-                get { return this.setItemMethod; }
-                set { this.setItemMethod = value; }
+                get { return this.getItemMethod?.GetParameters().Select(p => p.ParameterType.AssemblyQualifiedName).ToArray(); }
+                set { this.getItemParameterTypeNames = value; }
+            }
+
+            [DataMember(EmitDefaultValue = false, Name = "setItemParameterTypeNames")]
+            internal string[] SerializedSetItemParameterTypeNames
+            {
+                get { return this.setItemMethod?.GetParameters().Select(p => p.ParameterType.AssemblyQualifiedName).ToArray(); }
+                set { this.setItemParameterTypeNames = value; }
             }
 
             [DataMember(EmitDefaultValue = false, Name = "targetObject")]
@@ -764,12 +828,29 @@ internal static class ExpressionUtilities
             private PropertyInfo propertyInfo;
             private Location parent;
 
+            // Serialization fields for PropertyInfo reconstruction
+            private string declaringTypeName;
+            private string propertyName;
+
             public PropertyLocation(PropertyInfo propertyInfo, object owner, Location parent)
                 : base()
             {
                 this.propertyInfo = propertyInfo;
                 this.owner = owner;
                 this.parent = parent;
+            }
+
+            private PropertyInfo PropertyInfo
+            {
+                get
+                {
+                    if (this.propertyInfo == null && this.declaringTypeName != null && this.propertyName != null)
+                    {
+                        Type declaringType = Type.GetType(this.declaringTypeName, throwOnError: true);
+                        this.propertyInfo = declaringType.GetProperty(this.propertyName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+                    }
+                    return this.propertyInfo;
+                }
             }
 
             //[SuppressMessage(FxCop.Category.Usage, FxCop.Rule.DoNotRaiseReservedExceptionTypes,
@@ -782,19 +863,19 @@ internal static class ExpressionUtilities
                     // from the other's perspective, not internal properties, so they're okay as a special case.
                     // E.g. "[N]" from the user's perspective is not accessing a nonpublic property, even though
                     // at an implementation level it is.
-                    MethodInfo getMethodInfo = this.propertyInfo.GetGetMethod();
-                    if (getMethodInfo == null && !TypeHelper.AreTypesCompatible(this.propertyInfo.DeclaringType, typeof(Location)))
+                    MethodInfo getMethodInfo = this.PropertyInfo.GetGetMethod();
+                    if (getMethodInfo == null && !TypeHelper.AreTypesCompatible(this.PropertyInfo.DeclaringType, typeof(Location)))
                     {
-                        throw FxTrace.Exception.AsError(new InvalidOperationException(SR.WriteonlyPropertyCannotBeRead(this.propertyInfo.DeclaringType, this.propertyInfo.Name)));
+                        throw FxTrace.Exception.AsError(new InvalidOperationException(SR.WriteonlyPropertyCannotBeRead(this.PropertyInfo.DeclaringType, this.PropertyInfo.Name)));
                     }
 
                     if (this.owner == null && (getMethodInfo == null || !getMethodInfo.IsStatic))
                     {
-                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.propertyInfo.Name)));
+                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.PropertyInfo.Name)));
                     }
 
                     // Okay, it's public
-                    return (T)this.propertyInfo.GetValue(this.owner, null);
+                    return (T)this.PropertyInfo.GetValue(this.owner, null);
                 }
 
                 set
@@ -803,19 +884,19 @@ internal static class ExpressionUtilities
                     // from the other's perspective, not internal properties, so they're okay as a special case.
                     // E.g. "[N]" from the user's perspective is not accessing a nonpublic property, even though
                     // at an implementation level it is.
-                    MethodInfo setMethodInfo = this.propertyInfo.GetSetMethod();
-                    if (setMethodInfo == null && !TypeHelper.AreTypesCompatible(this.propertyInfo.DeclaringType, typeof(Location)))
+                    MethodInfo setMethodInfo = this.PropertyInfo.GetSetMethod();
+                    if (setMethodInfo == null && !TypeHelper.AreTypesCompatible(this.PropertyInfo.DeclaringType, typeof(Location)))
                     {
-                        throw FxTrace.Exception.AsError(new InvalidOperationException(SR.ReadonlyPropertyCannotBeSet(this.propertyInfo.DeclaringType, this.propertyInfo.Name)));
+                        throw FxTrace.Exception.AsError(new InvalidOperationException(SR.ReadonlyPropertyCannotBeSet(this.PropertyInfo.DeclaringType, this.PropertyInfo.Name)));
                     }
 
                     if (this.owner == null && (setMethodInfo == null || !setMethodInfo.IsStatic))
                     {
-                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.propertyInfo.Name)));
+                        throw FxTrace.Exception.AsError(new NullReferenceException(SR.CannotDereferenceNull(this.PropertyInfo.Name)));
                     }
 
                     // Okay, it's public
-                    this.propertyInfo.SetValue(this.owner, value, null);
+                    this.PropertyInfo.SetValue(this.owner, value, null);
                     if (this.parent != null)
                     {
                         // Looks like we are trying to set a property on a struct
@@ -833,11 +914,18 @@ internal static class ExpressionUtilities
                 set { this.owner = value; }
             }
 
-            [DataMember(Name = "propertyInfo")]
-            internal PropertyInfo SerializedPropertyInfo
+            [DataMember(Name = "declaringTypeName")]
+            internal string SerializedDeclaringTypeName
             {
-                get { return this.propertyInfo; }
-                set { this.propertyInfo = value; }
+                get { return this.propertyInfo?.DeclaringType?.AssemblyQualifiedName; }
+                set { this.declaringTypeName = value; }
+            }
+
+            [DataMember(Name = "propertyName")]
+            internal string SerializedPropertyName
+            {
+                get { return this.propertyInfo?.Name; }
+                set { this.propertyName = value; }
             }
 
             [DataMember(EmitDefaultValue = false, Name = "parent")]
